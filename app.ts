@@ -7,23 +7,58 @@ dotenv.config();
 const app = express();
 app.use(express.json());
 
-// Lazy initialization of Gemini
+// Lazy initialization of Vertex AI (Model Garden / Agent Platform GCP)
 let aiClient: GoogleGenAI | null = null;
 
-function getGeminiClient(): GoogleGenAI {
+function getVertexModel(): string {
+  return process.env.VERTEX_AI_MODEL?.trim() || 'gemma-4-26b-a4b-it-maas';
+}
+
+function cleanJsonOutput(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fencedMatch && fencedMatch[1]) {
+    return fencedMatch[1].trim();
+  }
+  return trimmed;
+}
+
+function getVertexAIClient(): GoogleGenAI {
   if (!aiClient) {
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) {
-      throw new Error('GEMINI_API_KEY environment variable is required');
+    const apiKey =
+      process.env.AGENT_PLATFORM_API_KEY?.trim() ||
+      process.env.VERTEX_AI_API_KEY?.trim() ||
+      process.env.GOOGLE_CLOUD_API_KEY?.trim();
+
+    const project = process.env.GOOGLE_CLOUD_PROJECT?.trim();
+    const location = process.env.GOOGLE_CLOUD_LOCATION?.trim() || 'us-central1';
+    const serviceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+
+    if (apiKey) {
+      // Vertex AI / Gemini Enterprise Agent Platform Express Mode (API Key)
+      aiClient = new GoogleGenAI({
+        enterprise: true,
+        vertexai: true,
+        apiKey,
+      });
+    } else if (project) {
+      // Standard GCP Vertex AI Mode (ADC or Service Account JSON)
+      const googleAuthOptions = serviceAccountJson
+        ? { credentials: JSON.parse(serviceAccountJson) }
+        : undefined;
+
+      aiClient = new GoogleGenAI({
+        enterprise: true,
+        vertexai: true,
+        project,
+        location,
+        ...(googleAuthOptions ? { googleAuthOptions } : {}),
+      });
+    } else {
+      throw new Error(
+        'Configuración de Vertex AI incompleta: define AGENT_PLATFORM_API_KEY (o VERTEX_AI_API_KEY) para Express Mode, o GOOGLE_CLOUD_PROJECT y GOOGLE_CLOUD_LOCATION para autenticación IAM/ADC.'
+      );
     }
-    aiClient = new GoogleGenAI({
-      apiKey: key,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        }
-      }
-    });
   }
   return aiClient;
 }
@@ -36,7 +71,8 @@ app.post('/api/industries', async (req, res) => {
       return res.status(400).json({ error: 'career is required and must be a string' });
     }
 
-    const ai = getGeminiClient();
+    const ai = getVertexAIClient();
+    const model = getVertexModel();
     
     let prompt = `Eres un experto en orientación profesional y empleabilidad. Dado el nombre de la carrera profesional "${career}", genera una lista de 5 a 6 industrias o sectores de interés ALTAMENTE RELEVANTES para los egresados o profesionales de esta carrera.`;
     
@@ -57,7 +93,7 @@ app.post('/api/industries', async (req, res) => {
     desc: "Ingresa un sector o rubro específico personalizado"`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash',
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -78,10 +114,10 @@ app.post('/api/industries', async (req, res) => {
 
     const text = response.text;
     if (!text) {
-      throw new Error('La respuesta del modelo de IA está vacía');
+      throw new Error('La respuesta del modelo de Vertex AI está vacía');
     }
 
-    const parsedData = JSON.parse(text);
+    const parsedData = JSON.parse(cleanJsonOutput(text));
     res.json({ industries: parsedData });
   } catch (err: any) {
     console.error('Error in /api/industries:', err);
@@ -98,7 +134,8 @@ app.post('/api/roadmap', async (req, res) => {
     }
 
     const targetIndustry = industry || 'General';
-    const ai = getGeminiClient();
+    const ai = getVertexAIClient();
+    const model = getVertexModel();
 
     const numProgressionNodes = currentPosition ? 6 : 3;
     const isPracticeOrJunior = currentPosition && (currentPosition.toLowerCase().includes('practica') || currentPosition.toLowerCase().includes('puesto junior') || currentPosition.toLowerCase().includes('junior') || currentPosition.toLowerCase().includes('auxiliar'));
@@ -176,7 +213,7 @@ app.post('/api/roadmap', async (req, res) => {
        - "knowledge": Un arreglo de EXACTAMENTE 2 conocimientos teóricos o prácticos clave recomendables para el rol.`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash',
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -319,10 +356,10 @@ app.post('/api/roadmap', async (req, res) => {
 
     const text = response.text;
     if (!text) {
-      throw new Error('La respuesta del modelo de IA está vacía');
+      throw new Error('La respuesta del modelo de Vertex AI está vacía');
     }
 
-    const parsedTemplate = JSON.parse(text);
+    const parsedTemplate = JSON.parse(cleanJsonOutput(text));
     res.json({ template: parsedTemplate });
   } catch (err: any) {
     console.error('Error in /api/roadmap:', err);

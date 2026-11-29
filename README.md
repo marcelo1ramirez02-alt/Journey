@@ -1,6 +1,6 @@
 # 🧭 Journey — Copiloto de Carrera Profesional con IA
 
-**Journey** es una plataforma web interactiva y dinámica diseñada para guiar a profesionales y estudiantes en el desarrollo de su carrera. Utilizando inteligencia artificial de vanguardia (**Gemini 3.5 Flash**), la aplicación genera hojas de ruta (roadmaps) hiper-personalizadas que fusionan la carrera del usuario con sectores industriales específicos, proyectando su crecimiento desde puestos de prácticas hasta roles directivos.
+**Journey** es una plataforma web interactiva y dinámica diseñada para guiar a profesionales y estudiantes en el desarrollo de su carrera. Utilizando inteligencia artificial en **Google Cloud Vertex AI (Model Garden / Agent Platform)** con el modelo **`gemma-4-26b-a4b-it-maas`**, la aplicación genera hojas de ruta (roadmaps) hiper-personalizadas que fusionan la carrera del usuario con sectores industriales específicos, proyectando su crecimiento desde puestos de prácticas hasta roles directivos.
 
 ---
 
@@ -31,8 +31,8 @@
 *   **TSX** para ejecutar TypeScript directamente en Node sin compilación previa.
 *   **esbuild** para empaquetado rápido de producción.
 
-### Inteligencia Artificial
-*   **SDK `@google/genai`**: Consultas estructuradas a `gemini-3.5-flash` forzando respuestas en formato JSON mediante esquemas estructurados para garantizar consistencia y rapidez.
+### Inteligencia Artificial (GCP Vertex AI)
+*   **SDK `@google/genai` (Modo Vertex AI / Agent Platform)**: Consultas estructuradas al modelo `gemma-4-26b-a4b-it-maas` en Vertex AI Model Garden forzando respuestas en formato JSON mediante esquemas estructurados para garantizar consistencia y rapidez.
 
 ---
 
@@ -40,7 +40,7 @@
 
 ### Requisitos Previos
 *   **Node.js** (versión 18 o superior recomendada)
-*   Una **API Key de Gemini** (puedes obtenerla gratis en [Google AI Studio](https://aistudio.google.com/))
+*   Una **API Key de Vertex AI / Agent Platform GCP** (`AGENT_PLATFORM_API_KEY`) o proyecto de Google Cloud con Vertex AI habilitado.
 
 ### Pasos para Configurar y Ejecutar
 
@@ -54,9 +54,10 @@
     ```bash
     cp .env.example .env
     ```
-    Edita el archivo `.env` e ingresa tu API Key:
+    Edita el archivo `.env` e ingresa tus credenciales de Vertex AI:
     ```env
-    GEMINI_API_KEY=tu_clave_api_aqui
+    AGENT_PLATFORM_API_KEY=tu_clave_de_vertex_agent_platform
+    VERTEX_AI_MODEL=gemma-4-26b-a4b-it-maas
     ```
 
 3.  **Iniciar el Servidor de Desarrollo**:
